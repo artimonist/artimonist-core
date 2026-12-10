@@ -1,7 +1,7 @@
 use super::{Bip39Error, Language};
 use bitcoin::bip32::Xpriv;
+use bitvec::prelude::*;
 use sha2::{Digest, Sha256};
-use xbits::{FromBits, XBits};
 
 type Result<T> = std::result::Result<T, Bip39Error>;
 
@@ -36,16 +36,17 @@ impl Mnemonic {
         }
 
         // calculate checksum
-        let size = entropy.len() / 4 * 3;
-        let check_mask = 0xff << (8 - size / 3);
+        let word_count = entropy.len() / 4 * 3;
+        let check_mask = 0xff << (8 - word_count / 3); // Todo: it seems not necessary to calculate check_mask, but keep it for now.
         let checksum = Sha256::digest(entropy)[0] & check_mask;
 
         // convert entropy to indices
         let indices: Vec<usize> = [entropy.to_vec(), vec![checksum]]
             .concat()
-            .bits()
-            .chunks(11)
-            .take(size)
+            .view_bits::<Msb0>()
+            .chunks_exact(11)
+            .map(|x| x.load_be::<usize>())
+            .take(word_count)
             .collect();
 
         // convert indices to words
@@ -102,7 +103,13 @@ impl Mnemonic {
     /// Get mnemonic raw entropy
     #[inline]
     pub fn entropy(&self) -> Vec<u8> {
-        let mut entropy: Vec<u8> = Vec::from_bits_chunk(self.indices(), 11);
+        let indices = self.indices().collect::<Vec<_>>();
+        let mut bits = BitVec::<u8, Msb0>::repeat(false, indices.len() * 11);
+        for (chunk, idx) in bits.chunks_exact_mut(11).zip(indices.iter().copied()) {
+            chunk.store_be::<u16>(idx as u16);
+        }
+
+        let mut entropy: Vec<u8> = bits.into_vec();
         entropy.pop(); // remove checksum
         entropy
     }
@@ -129,7 +136,12 @@ impl Mnemonic {
             return Err(Bip39Error::InvalidSize);
         }
 
-        let mut entropy = Vec::from_bits_chunk(indices.iter().copied(), 11);
+        let mut bits = BitVec::<u8, Msb0>::repeat(false, indices.len() * 11);
+        for (chunk, idx) in bits.chunks_exact_mut(11).zip(indices.iter().copied()) {
+            chunk.store_be::<u16>(idx as u16);
+        }
+
+        let mut entropy = bits.into_vec();
         let tail = entropy.pop();
         let check_mask = 0xff << (8 - indices.len() / 3);
         let checksum = Sha256::digest(&entropy)[0] & check_mask;

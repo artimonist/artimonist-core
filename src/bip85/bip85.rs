@@ -8,8 +8,8 @@ use bitcoin::{
     key::Secp256k1,
     secp256k1::SecretKey,
 };
+use bitvec::prelude::*;
 use std::str::FromStr;
-use xbits::XBits;
 
 type Bip85Error = super::Error;
 type Bip85Result<T = String> = Result<T, super::Error>;
@@ -128,8 +128,9 @@ impl Bip85 for Xpriv {
         let entropy = bip85_derive(self, &path)?;
 
         Ok(entropy
-            .bits()
-            .chunks(password.bits())
+            .view_bits::<Msb0>()
+            .chunks_exact(password.bits())
+            .map(|x| x.load_be())
             .take(pwd_len)
             .map(|v| password.char_at(v))
             .collect::<String>())

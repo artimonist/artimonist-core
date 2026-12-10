@@ -1,6 +1,6 @@
 [package]
 name = "artimonist"
-version = "2.0.1"
+version = "2.0.2"
 edition = "2024"
 crate-type = ["lib"]
 
@@ -17,7 +17,7 @@ exclude = [
 ]
 
 [features]
-default = []
+default = ["serde", "testnet", "extfmt"]
 testnet = [] # use testnet
 serde = ["dep:serde", "dep:rmp-serde"] # generic diagram for any type
 extfmt = [] # ypriv, ypub, zpriv, zpub etc.
@@ -25,10 +25,10 @@ extfmt = [] # ypriv, ypub, zpriv, zpub etc.
 [dependencies]
 bitcoin = "0.32"
 thiserror = "2"
-xbits = "0.8"
+bitvec = "1"
 unicode-normalization = "0.1"
 
-# crypto libs
+# crypto
 scrypt = { version = "0.11", default-features = false }
 pbkdf2 = "0.12"
 sha2 = "0.10"

@@ -74,23 +74,23 @@ impl<T: serde::Serialize, const H: usize, const W: usize> GenericDiagram for Mat
     type Item = T;
 
     fn to_bytes(&self) -> Result<Vec<u8>> {
-        use xbits::FromBits;
+        use bitvec::prelude::*;
 
         let mut items = Vec::new();
-        let mut indices = Vec::with_capacity(H * W);
+        let mut masks = Vec::with_capacity(H * W);
 
         (0..W).rev().for_each(|col| {
             (0..H).rev().for_each(|row| {
                 if let Some(v) = &self[row][col] {
                     items.push(v);
-                    indices.push(true);
+                    masks.push(true);
                 } else {
-                    indices.push(false);
+                    masks.push(false);
                 }
             });
         });
 
-        let indices = Vec::from_bits(indices.into_iter());
+        let indices = masks.iter().collect::<BitVec<u8, Msb0>>().into_vec();
         let data = rmp_serde::to_vec(&(indices, items))?;
         Ok(data)
     }
