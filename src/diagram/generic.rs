@@ -23,7 +23,7 @@ pub trait GenericDiagram {
             let secret = [&secret[..], &[1u8]].concat();
             let salt = [DEFAULT_SALT, salt, &[1u8]].concat();
             let mut output: [u8; 32] = [0; 32];
-            let param = scrypt::Params::new(20, 8, 1, 32)?;
+            let param = scrypt::Params::new_with_output_len(20, 8, 1, 32)?;
             scrypt::scrypt(&secret, &salt, &param, &mut output)?;
             output
         };
@@ -51,7 +51,7 @@ pub trait GenericDiagram {
             let secret = [&secret[..], &[1u8]].concat();
             let salt = [salt, &[1u8]].concat();
             let mut output: [u8; 32] = [0; 32];
-            let param = scrypt::Params::new(18, 8, 1, 32)?;
+            let param = scrypt::Params::new_with_output_len(18, 8, 1, 32)?;
             scrypt::scrypt(&secret, &salt, &param, &mut output)?;
             output
         };
