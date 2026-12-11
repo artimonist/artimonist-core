@@ -1,7 +1,7 @@
 use super::{Bip38Error, Result};
 use crate::bip39::Mnemonic;
 use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
-use rand::RngCore;
+use rand::Rng;
 use unicode_normalization::UnicodeNormalization;
 
 const DEFAULT_SALT: &str = "Thanks Satoshi!";
@@ -256,7 +256,7 @@ impl MnemonicEncryption for str {
         // The salt will be used to extend the mnemonic length.
         let salt = &mut vec![0u8; (original.desired_size() - original.size()) / 3 * 4];
         if !salt.is_empty() {
-            rand::thread_rng().fill_bytes(salt);
+            rand::rng().fill_bytes(salt);
         }
 
         let mnemonic = original.encrypt_extend(passphrase, salt)?;

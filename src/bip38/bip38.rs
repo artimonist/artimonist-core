@@ -2,7 +2,7 @@ use super::{Bip38Error, Result};
 use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use bitcoin::secp256k1::Secp256k1;
 use bitcoin::{Address, Network, NetworkKind, PrivateKey, PublicKey, base58};
-use rand::RngCore;
+use rand::Rng;
 use unicode_normalization::UnicodeNormalization;
 
 /// Prefix of all non ec encrypted keys.
@@ -301,14 +301,14 @@ impl Bip38 for str {
     #[inline]
     fn bip38_ec_factor(&self, lot: u32, seq: u32) -> Result<String> {
         let mut salt = [0u8; 8];
-        rand::thread_rng().fill_bytes(&mut salt);
+        rand::rng().fill_bytes(&mut salt);
         Self::generate_ec_factor(self, salt, lot, seq)
     }
 
     #[inline]
     fn bip38_ec_generate(&self) -> Result<String> {
         let mut seed = [0u8; 24];
-        rand::thread_rng().fill_bytes(&mut seed);
+        rand::rng().fill_bytes(&mut seed);
         Self::generate_ec_key(seed, self)
     }
 }
