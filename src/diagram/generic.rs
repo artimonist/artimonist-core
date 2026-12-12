@@ -23,7 +23,7 @@ pub trait GenericDiagram {
             let secret = [&secret[..], &[1u8]].concat();
             let salt = [DEFAULT_SALT, salt, &[1u8]].concat();
             let mut output: [u8; 32] = [0; 32];
-            let param = scrypt::Params::new(20, 8, 1, 32)?;
+            let param = scrypt::Params::new_with_output_len(20, 8, 1, 32)?;
             scrypt::scrypt(&secret, &salt, &param, &mut output)?;
             output
         };
@@ -51,7 +51,7 @@ pub trait GenericDiagram {
             let secret = [&secret[..], &[1u8]].concat();
             let salt = [salt, &[1u8]].concat();
             let mut output: [u8; 32] = [0; 32];
-            let param = scrypt::Params::new(18, 8, 1, 32)?;
+            let param = scrypt::Params::new_with_output_len(18, 8, 1, 32)?;
             scrypt::scrypt(&secret, &salt, &param, &mut output)?;
             output
         };
@@ -74,23 +74,23 @@ impl<T: serde::Serialize, const H: usize, const W: usize> GenericDiagram for Mat
     type Item = T;
 
     fn to_bytes(&self) -> Result<Vec<u8>> {
-        use xbits::FromBits;
+        use bitvec::prelude::*;
 
         let mut items = Vec::new();
-        let mut indices = Vec::with_capacity(H * W);
+        let mut masks = Vec::with_capacity(H * W);
 
         (0..W).rev().for_each(|col| {
             (0..H).rev().for_each(|row| {
                 if let Some(v) = &self[row][col] {
                     items.push(v);
-                    indices.push(true);
+                    masks.push(true);
                 } else {
-                    indices.push(false);
+                    masks.push(false);
                 }
             });
         });
 
-        let indices = Vec::from_bits(indices.into_iter());
+        let indices = masks.iter().collect::<BitVec<u8, Msb0>>().into_vec();
         let data = rmp_serde::to_vec(&(indices, items))?;
         Ok(data)
     }

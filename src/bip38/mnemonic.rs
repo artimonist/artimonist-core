@@ -1,7 +1,7 @@
 use super::{Bip38Error, Result};
 use crate::bip39::Mnemonic;
-use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit, generic_array::GenericArray};
-use rand::RngCore;
+use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
+use rand::Rng;
 use unicode_normalization::UnicodeNormalization;
 
 const DEFAULT_SALT: &str = "Thanks Satoshi!";
@@ -108,7 +108,7 @@ trait Derivation {
         let pass: String = passphrase.nfc().collect();
         let argon_salt = {
             let scrypt_salt = [DEFAULT_SALT.as_bytes(), salt].concat();
-            let params = scrypt::Params::new(20, 8, 8, 64)?;
+            let params = scrypt::Params::new_with_output_len(20, 8, 8, 64)?;
             let mut result = [0u8; 64];
             scrypt::scrypt(pass.as_bytes(), &scrypt_salt, &params, &mut result)?;
 
@@ -176,10 +176,10 @@ impl Encryption for MnemonicEx {
             entropy[..32].xor(&mask[..32]);
             let (part1, part2) = entropy.split_at_mut(16);
 
-            let cipher = aes::Aes256::new(GenericArray::from_slice(aes_key));
-            cipher.encrypt_block(GenericArray::from_mut_slice(part1));
+            let cipher = aes::Aes256::new_from_slice(aes_key).expect("AES key must be 32 bytes.");
+            cipher.encrypt_block(part1.try_into().expect("AES block must be 16 bytes."));
             if self.size() == 24 {
-                cipher.encrypt_block(GenericArray::from_mut_slice(part2));
+                cipher.encrypt_block(part2.try_into().expect("AES block must be 16 bytes."));
             }
 
             entropy.resize(self.size() / 3 * 4, 0);
@@ -211,10 +211,10 @@ impl Encryption for MnemonicEx {
             entropy.resize(32, 0);
             let (part1, part2) = entropy.split_at_mut(16);
 
-            let cipher = aes::Aes256::new(GenericArray::from_slice(aes_key));
-            cipher.decrypt_block(GenericArray::from_mut_slice(part1));
+            let cipher = aes::Aes256::new_from_slice(aes_key).expect("AES key must be 32 bytes.");
+            cipher.decrypt_block(part1.try_into().expect("AES block must be 16 bytes."));
             if result_bytes == 32 {
-                cipher.decrypt_block(GenericArray::from_mut_slice(part2));
+                cipher.decrypt_block(part2.try_into().expect("AES block must be 16 bytes."));
             }
             entropy[..32].xor(&mask[..32]);
             entropy.resize(result_bytes, 0);
@@ -256,7 +256,7 @@ impl MnemonicEncryption for str {
         // The salt will be used to extend the mnemonic length.
         let salt = &mut vec![0u8; (original.desired_size() - original.size()) / 3 * 4];
         if !salt.is_empty() {
-            rand::thread_rng().fill_bytes(salt);
+            rand::rng().fill_bytes(salt);
         }
 
         let mnemonic = original.encrypt_extend(passphrase, salt)?;
